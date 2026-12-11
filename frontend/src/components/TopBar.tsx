@@ -2,7 +2,7 @@ import { Menu, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import type { DemoAccount, WorkspaceSummary } from '../types/niagapilot';
 import { BrandLogo } from './BrandLogo';
-import { IconAgentBrain, IconDemoPass, IconResetOrbit, IconRoleBadge } from './NiagaIcons';
+import { IconAgentBrain, IconDemoPass, IconGuideBook, IconResetOrbit, IconRoleBadge } from './NiagaIcons';
 import { SleekDropdown } from './SleekDropdown';
 
 interface TopBarProps {
@@ -15,6 +15,7 @@ interface TopBarProps {
   isResetting: boolean;
   summary: WorkspaceSummary;
   onOpenMobileDrawer: () => void;
+  onOpenGuide: () => void;
 }
 
 export function TopBar({
@@ -27,6 +28,7 @@ export function TopBar({
   isResetting,
   summary,
   onOpenMobileDrawer,
+  onOpenGuide,
 }: TopBarProps) {
   const [showCredentials, setShowCredentials] = useState(false);
 
@@ -112,6 +114,16 @@ export function TopBar({
                 if (found) onSelectAccount(found);
               }}
             />
+
+            <button
+              type="button"
+              onClick={onOpenGuide}
+              className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 sm:px-3 py-1.5 rounded-xl border border-indigo-500/35 bg-indigo-500/10 text-indigo-200 hover:bg-indigo-500/20 hover:border-indigo-400/60 transition shrink-0"
+              title="Buka Buku Panduan Mekanisme NiagaPilot"
+            >
+              <IconGuideBook className="w-3.5 h-3.5 text-indigo-300" />
+              <span className="hidden sm:inline">Panduan</span>
+            </button>
 
             <button
               type="button"

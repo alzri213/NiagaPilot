@@ -6,6 +6,7 @@ import { BrandLogo } from './components/BrandLogo';
 import { CommandCenterView } from './components/CommandCenterView';
 import { InventoryOmnichannelView } from './components/InventoryOmnichannelView';
 import { KpiRibbon } from './components/KpiRibbon';
+import { OnboardingGuideModal } from './components/OnboardingGuideModal';
 import { PolicyRbacView } from './components/PolicyRbacView';
 import { ProcurementDocumentsView } from './components/ProcurementDocumentsView';
 import { type NavTabId, SidebarNav } from './components/SidebarNav';
@@ -24,6 +25,13 @@ export default function App() {
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [desktopCollapsed, setDesktopCollapsed] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [guideOpen, setGuideOpen] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('niagapilot_guide_seen_v1') !== 'true';
+    } catch {
+      return true;
+    }
+  });
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -173,6 +181,43 @@ export default function App() {
     setActiveTab('command');
   }
 
+  function handleCloseGuide(dontShowAgain: boolean) {
+    setGuideOpen(false);
+    try {
+      if (dontShowAgain) {
+        window.localStorage.setItem('niagapilot_guide_seen_v1', 'true');
+      } else {
+        window.localStorage.removeItem('niagapilot_guide_seen_v1');
+      }
+    } catch {
+      // Ignore storage access errors in restricted iframes
+    }
+  }
+
+  async function handleQuickStartMission() {
+    setActiveTab('command');
+    const runner =
+      activeAccount.role === 'auditor_viewer'
+        ? state.demoAccounts[0]
+        : activeAccount;
+    if (runner.id !== activeAccount.id) {
+      setActiveAccountId(runner.id);
+    }
+    try {
+      await apiClient.createAgentRun({
+        prompt:
+          'Audit stok kritis yang berisiko habis dalam 3 hari, cek kondisi kas & tagihan jatuh tempo, lalu susun draf Purchase Order paling aman.',
+        presetId: 'restock',
+        actorName: runner.name,
+        actorRole: runner.role,
+      });
+      await loadWorkspace();
+      showToast('Misi #1 berjalan! Silakan tinjau Task Decomposition & HITL Gate di kanan.');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Gagal menjalankan misi cepat.');
+    }
+  }
+
   return (
     <div className="min-h-screen bg-[#07070A] bg-command-grid text-zinc-100 flex flex-col lg:flex-row">
       <SidebarNav
@@ -200,6 +245,7 @@ export default function App() {
           isResetting={isResetting}
           summary={summary}
           onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
+          onOpenGuide={() => setGuideOpen(true)}
         />
 
         <main className="flex-1 p-3.5 sm:p-6 pb-24 lg:pb-8 space-y-4 sm:space-y-5 max-w-[1440px] w-full mx-auto">
@@ -266,6 +312,12 @@ export default function App() {
           </div>
         </main>
       </div>
+
+      <OnboardingGuideModal
+        open={guideOpen}
+        onClose={handleCloseGuide}
+        onQuickStartMission={() => void handleQuickStartMission()}
+      />
 
       {/* Floating Top-Right Feedback Alert */}
       {toastMessage && (

@@ -255,6 +255,32 @@ export function IconResetOrbit({ className = 'w-4 h-4' }: IconProps) {
   );
 }
 
+/** Interactive Guidebook Crest (Book + Glowing Beacon) */
+export function IconGuideBook({ className = 'w-4 h-4' }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+      <path
+        d="M3.5 5.5C3.5 4.4 4.4 3.5 5.5 3.5H10C11.1 3.5 12 4.4 12 5.5V19.5C12 18.6 11.2 18 10.2 18H5.5C4.4 18 3.5 17.1 3.5 16V5.5Z"
+        fill="currentColor"
+        fillOpacity="0.18"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M20.5 5.5C20.5 4.4 19.6 3.5 18.5 3.5H14C12.9 3.5 12 4.4 12 5.5V19.5C12 18.6 12.8 18 13.8 18H18.5C19.6 18 20.5 17.1 20.5 16V5.5Z"
+        fill="#818CF8"
+        fillOpacity="0.18"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path d="M6.5 8H9.5M6.5 11.5H9.5M14.5 8H17.5M14.5 11.5H17.5" stroke="currentColor" strokeOpacity="0.7" strokeWidth="1.4" strokeLinecap="round" />
+      <circle cx="18.5" cy="4.8" r="2" fill="#34D399" />
+    </svg>
+  );
+}
+
 /** Cyber-Surge Prism (Market Spike) */
 export function IconFlashSpike({ className = 'w-4 h-4' }: IconProps) {
   return (
