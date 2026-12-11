@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env
+.env.local
+.env.production
+backend/data/
+*.log
+.DS_Store
+software-development.pdf
