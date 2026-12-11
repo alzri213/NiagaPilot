@@ -233,7 +233,7 @@ export function OnboardingGuideModal({
               <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/35 p-3.5 space-y-2">
                 <div className="font-bold text-emerald-200 flex items-center gap-1.5">
                   <CheckCircle2 className="w-4 h-4" />
-                  Alur Demo 60 Detik untuk Dewan Juri &amp; Penguji
+                  Panduan Simulasi Alur Kerja (60 Detik)
                 </div>
                 <ol className="list-decimal pl-4 space-y-1.5 text-zinc-300 leading-relaxed">
                   <li>
@@ -269,25 +269,24 @@ export function OnboardingGuideModal({
 
         {/* Bottom Footer Controls */}
         <div className="px-4 sm:px-6 py-3.5 border-t border-white/[0.08] bg-zinc-950/70 flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <label className="inline-flex items-center gap-2 text-xs text-zinc-300 cursor-pointer select-none">
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={dontShowAgain}
+            onClick={() => setDontShowAgain((prev) => !prev)}
+            className="inline-flex items-center gap-2.5 text-xs text-zinc-300 hover:text-zinc-100 cursor-pointer select-none text-left group"
+          >
             <span
-              onClick={() => setDontShowAgain((prev) => !prev)}
-              className={`w-4 h-4 rounded border flex items-center justify-center transition ${
+              className={`w-4 h-4 rounded border flex items-center justify-center transition shrink-0 ${
                 dontShowAgain
-                  ? 'bg-emerald-500 border-emerald-400 text-zinc-950'
-                  : 'bg-zinc-900 border-zinc-700'
+                  ? 'bg-emerald-500 border-emerald-400 text-zinc-950 shadow-[0_0_10px_rgba(16,185,129,0.4)]'
+                  : 'bg-zinc-900 border-zinc-600 group-hover:border-zinc-400'
               }`}
             >
               {dontShowAgain && <Check className="w-3 h-3 stroke-[3]" />}
             </span>
-            <input
-              type="checkbox"
-              checked={dontShowAgain}
-              onChange={(e) => setDontShowAgain(e.target.checked)}
-              className="sr-only"
-            />
             <span>Jangan tampilkan otomatis saat masuk (tetap bisa dibuka lewat menu Panduan di atas)</span>
-          </label>
+          </button>
 
           <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
             {onQuickStartMission && (
