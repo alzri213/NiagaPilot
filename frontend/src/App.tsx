@@ -1,8 +1,9 @@
-import { AlertTriangle, CheckCircle2, RefreshCw, X } from 'lucide-react';
+import { AlertTriangle, BookOpen, CalendarDays, RefreshCw, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { AnalyticsForecastView } from './components/AnalyticsForecastView';
 import { AuditWebhookView } from './components/AuditWebhookView';
 import { BrandLogo } from './components/BrandLogo';
+import { Dialog } from './components/Dialog';
 import { CommandCenterView } from './components/CommandCenterView';
 import { InventoryOmnichannelView } from './components/InventoryOmnichannelView';
 import { KpiRibbon } from './components/KpiRibbon';
@@ -10,9 +11,18 @@ import { OnboardingGuideModal } from './components/OnboardingGuideModal';
 import { PolicyRbacView } from './components/PolicyRbacView';
 import { ProcurementDocumentsView } from './components/ProcurementDocumentsView';
 import { type NavTabId, SidebarNav } from './components/SidebarNav';
-import { TopBar } from './components/TopBar';
+import { ThemeSwitch, TopBar } from './components/TopBar';
 import { API_BASE_URL, apiClient } from './lib/api';
-import type { AgentRun, DemoAccount, PolicyConfig, WorkspaceResponse } from './types/niagapilot';
+import type { DemoAccount, PolicyConfig, WorkspaceResponse } from './types/niagapilot';
+
+const titles: Record<NavTabId, string> = {
+  command: 'Ringkasan usaha',
+  inventory: 'Persediaan',
+  procurement: 'Pengadaan',
+  analytics: 'Arus kas',
+  audit: 'Riwayat aktivitas',
+  policy: 'Pengaturan',
+};
 
 export default function App() {
   const [workspace, setWorkspace] = useState<WorkspaceResponse | null>(null);
@@ -21,11 +31,14 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isResetting, setIsResetting] = useState(false);
+  const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [promptDraft, setPromptDraft] = useState<string | undefined>(undefined);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [desktopCollapsed, setDesktopCollapsed] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [guideOpen, setGuideOpen] = useState<boolean>(() => {
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [showGuideHint, setShowGuideHint] = useState(() => {
     try {
       return window.localStorage.getItem('niagapilot_guide_seen_v1') !== 'true';
     } catch {
@@ -63,42 +76,32 @@ export default function App() {
     void loadWorkspace();
   }, [loadWorkspace]);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-[#07070A] bg-command-grid flex items-center justify-center p-6">
-        <div className="glass-card rounded-2xl px-6 py-5 text-center space-y-3 animate-fade-slide-up">
-          <BrandLogo size={52} animated className="mx-auto" />
-          <div className="text-sm font-semibold text-zinc-100">Memuat NiagaPilot Command Center...</div>
-          <div className="text-xs font-mono text-zinc-500">{API_BASE_URL}</div>
-        </div>
-      </div>
-    );
+  function goToTab(tab: NavTabId) {
+    setActiveTab(tab);
+    setMobileDrawerOpen(false);
+    window.scrollTo(0, 0);
   }
 
-  if (loadError || !workspace) {
+  if (loading || loadError || !workspace) {
     return (
-      <div className="min-h-screen bg-[#07070A] bg-command-grid flex items-center justify-center p-6">
-        <div className="max-w-md w-full glass-card rounded-2xl border-rose-500/40 p-6 space-y-4 animate-fade-slide-up">
-          <div className="flex items-center gap-2 text-rose-400 font-bold text-sm">
-            <AlertTriangle className="w-5 h-5" />
-            <span>Koneksi Backend API Terputus</span>
-          </div>
-          <p className="text-xs text-zinc-300 leading-relaxed">
-            {loadError || 'Workspace gagal dimuat.'} Pastikan backend berjalan dan <code className="font-mono text-indigo-300">VITE_API_BASE_URL</code> mengarah ke URL backend aktif (<code className="font-mono">{API_BASE_URL}</code>).
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              setLoading(true);
-              void loadWorkspace();
-            }}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 text-zinc-950 font-bold text-xs"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            Coba Sambungkan Ulang
-          </button>
+      <main className="min-h-dvh flex flex-col gap-6 items-center justify-center p-5">
+        <div className="panel panel-pad space-y-4 max-w-lg w-full">
+          <div className="flex items-center gap-3 font-bold text-xl"><BrandLogo />NiagaPilot</div>
+          {loading ? (
+            <p role="status" className="muted">Memuat data toko…</p>
+          ) : (
+            <>
+              <h1 className="flex gap-2 items-center text-xl"><AlertTriangle className="text-warning" />Data toko belum dapat dimuat</h1>
+              <p role="alert" className="muted break-words">{loadError} Periksa koneksi ke {API_BASE_URL}.</p>
+              <button className="btn-primary" onClick={() => {
+                setLoading(true);
+                void loadWorkspace();
+              }}><RefreshCw size={17} />Coba lagi</button>
+            </>
+          )}
         </div>
-      </div>
+        {!loading && <ThemeSwitch />}
+      </main>
     );
   }
 
@@ -106,7 +109,7 @@ export default function App() {
   const activeAccount: DemoAccount =
     state.demoAccounts.find((a) => a.id === activeAccountId) || state.demoAccounts[0];
 
-  async function handleTriggerRun(prompt: string, presetId?: string): Promise<AgentRun> {
+  async function handleTriggerRun(prompt: string, presetId?: string): Promise<void> {
     const run = await apiClient.createAgentRun({
       prompt,
       presetId,
@@ -116,10 +119,10 @@ export default function App() {
     await loadWorkspace();
     showToast(
       run.status === 'awaiting_approval'
-        ? 'Agen selesai merencanakan & berhenti di Gerbang Persetujuan HITL.'
-        : 'Misi agen selesai dieksekusi.'
+        ? 'Usulan siap ditinjau.'
+        : 'Tugas selesai.'
     );
-    return run;
+    setSelectedRunId(run.id);
   }
 
   async function handleSubmitDecision(
@@ -139,8 +142,8 @@ export default function App() {
     await loadWorkspace();
     showToast(
       payload.decision === 'REJECT'
-        ? 'Checkpoint ditolak. State & kas tetap aman.'
-        : 'Keputusan disetujui! Dokumen difinalisasi & webhook terkirim.'
+        ? 'Usulan ditolak.'
+        : 'Usulan disetujui. Dokumen sudah diperbarui.'
     );
   }
 
@@ -149,7 +152,14 @@ export default function App() {
     try {
       const fresh = await apiClient.resetSystem();
       setWorkspace(fresh);
-      showToast('Data toko demo berhasil di-reset ke kondisi awal.');
+      setSelectedRunId(null);
+      setPromptDraft(undefined);
+      setResetOpen(false);
+      goToTab('command');
+      showToast('Data demo telah dikembalikan ke kondisi awal.');
+    } catch (error) {
+      setResetOpen(false);
+      showToast(error instanceof Error ? error.message : 'Gagal mengatur ulang data demo.');
     } finally {
       setIsResetting(false);
     }
@@ -163,7 +173,7 @@ export default function App() {
       actorRole: activeAccount.role,
     });
     setWorkspace(next);
-    showToast(`Lonjakan pesanan ${channel} disimulasikan — stok gudang diperbarui.`);
+    showToast(`Stok diperbarui setelah simulasi pesanan ${channel}.`);
   }
 
   async function handleSavePolicy(policy: PolicyConfig) {
@@ -173,16 +183,17 @@ export default function App() {
       actorRole: activeAccount.role,
     });
     setWorkspace(next);
-    showToast('Kebijakan guardrail HITL diperbarui.');
+    showToast('Pengaturan persetujuan disimpan.');
   }
 
   function handleSendPromptToCommand(prompt: string) {
     setPromptDraft(prompt);
-    setActiveTab('command');
+    goToTab('command');
   }
 
   function handleCloseGuide(dontShowAgain: boolean) {
     setGuideOpen(false);
+    setShowGuideHint(!dontShowAgain);
     try {
       if (dontShowAgain) {
         window.localStorage.setItem('niagapilot_guide_seen_v1', 'true');
@@ -194,151 +205,146 @@ export default function App() {
     }
   }
 
-  async function handleQuickStartMission() {
-    setActiveTab('command');
-    const runner =
-      activeAccount.role === 'auditor_viewer'
-        ? state.demoAccounts[0]
-        : activeAccount;
-    if (runner.id !== activeAccount.id) {
-      setActiveAccountId(runner.id);
-    }
-    try {
-      await apiClient.createAgentRun({
-        prompt:
-          'Audit stok kritis yang berisiko habis dalam 3 hari, cek kondisi kas & tagihan jatuh tempo, lalu susun draf Purchase Order paling aman.',
-        presetId: 'restock',
-        actorName: runner.name,
-        actorRole: runner.role,
-      });
-      await loadWorkspace();
-      showToast('Misi #1 berjalan! Silakan tinjau Task Decomposition & HITL Gate di kanan.');
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Gagal menjalankan misi cepat.');
-    }
-  }
+  const date = new Intl.DateTimeFormat('id-ID', {
+    dateStyle: 'full', timeZone: 'Asia/Jakarta',
+  }).format(new Date());
 
   return (
-    <div className="min-h-screen bg-[#07070A] bg-command-grid text-zinc-100 flex flex-col lg:flex-row">
+    <div className="flex min-h-dvh">
       <SidebarNav
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        summary={summary}
-        apiBaseUrl={API_BASE_URL}
+        activeTab={activeTab} onSelectTab={goToTab} summary={summary}
+        readOnly={activeAccount.role === 'auditor_viewer'}
         mobileDrawerOpen={mobileDrawerOpen}
         onCloseMobileDrawer={() => setMobileDrawerOpen(false)}
         desktopCollapsed={desktopCollapsed}
         onToggleDesktopCollapse={() => setDesktopCollapsed((prev) => !prev)}
+        onOpenGuide={() => { setMobileDrawerOpen(false); setGuideOpen(true); }}
+        onReset={() => { setMobileDrawerOpen(false); setResetOpen(true); }}
       />
-
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="min-w-0 flex-1">
         <TopBar
           storeName={state.storeName}
-          storeTagline={state.storeTagline}
           accounts={state.demoAccounts}
           activeAccount={activeAccount}
-          onSelectAccount={(acc) => {
-            setActiveAccountId(acc.id);
-            showToast(`Berpindah peran ke ${acc.name} (${acc.roleLabel}).`);
+          onSelectAccount={(account) => {
+            setActiveAccountId(account.id);
+            showToast(`Akun aktif · ${account.name}`);
           }}
-          onResetDemo={handleResetDemo}
-          isResetting={isResetting}
           summary={summary}
           onOpenMobileDrawer={() => setMobileDrawerOpen(true)}
-          onOpenGuide={() => setGuideOpen(true)}
         />
-
-        <main className="flex-1 p-3.5 sm:p-6 pb-24 lg:pb-8 space-y-4 sm:space-y-5 max-w-[1440px] w-full mx-auto">
-          <KpiRibbon summary={summary} />
-
-          <div key={activeTab} className="animate-fade-slide-up">
-            {activeTab === 'command' && (
+        <main className="mx-auto w-full max-w-[1480px] px-4 sm:px-6 xl:px-9 pt-5 sm:pt-7 pb-28 lg:pb-10 space-y-5 sm:space-y-6">
+          <div className="section-heading">
+            <h1>{titles[activeTab]}</h1>
+            <span className="flex gap-2 items-center text-sm text-muted"><CalendarDays size={17} />{date}</span>
+          </div>
+          {activeTab === 'command' && (
+            <>
+              <KpiRibbon summary={summary} />
               <CommandCenterView
+                key={state.lastResetAt}
                 runs={state.runs}
+                selectedRunId={selectedRunId}
+                onSelectRun={setSelectedRunId}
+                inventory={state.inventory}
                 activeAccount={activeAccount}
                 summary={summary}
                 initialPromptDraft={promptDraft}
                 onConsumePromptDraft={() => setPromptDraft(undefined)}
                 onTriggerRun={handleTriggerRun}
                 onSubmitDecision={handleSubmitDecision}
-                onNavigateTab={(t) => setActiveTab(t)}
+                onNavigateTab={goToTab}
               />
-            )}
+              {showGuideHint && (
+                <div className="flex items-center justify-between gap-2 text-sm">
+                  <button className="btn-quiet" onClick={() => setGuideOpen(true)}>
+                    <BookOpen size={18} />Pelajari cara menggunakan NiagaPilot
+                  </button>
+                  <button className="btn-icon" aria-label="Sembunyikan pengingat panduan" onClick={() => handleCloseGuide(true)}>
+                    <X size={18} />
+                  </button>
+                </div>
+              )}
+            </>
+          )}
 
-            {activeTab === 'inventory' && (
-              <InventoryOmnichannelView
-                inventory={state.inventory}
-                channelOrders={state.channelOrders}
-                onSimulateSpike={handleSimulateSpike}
-                onAskAgentAudit={handleSendPromptToCommand}
-              />
-            )}
+          {activeTab === 'inventory' && (
+            <InventoryOmnichannelView
+              inventory={state.inventory}
+              channelOrders={state.channelOrders}
+              readOnly={activeAccount.role === 'auditor_viewer'}
+              onSimulateSpike={handleSimulateSpike}
+              onAskAgentAudit={handleSendPromptToCommand}
+            />
+          )}
 
-            {activeTab === 'procurement' && (
-              <ProcurementDocumentsView
-                purchaseOrders={state.purchaseOrders}
-                promoCampaigns={state.promoCampaigns}
-                creditRequests={state.creditRequests}
-                documents={state.documents}
-                storeName={state.storeName}
-                onTriggerCreditAudit={(reseller) =>
-                  handleSendPromptToCommand(
-                    `Evaluasi kelayakan kredit reseller ${reseller} berdasarkan histori pembayaran dan kondisi kas saat ini.`
-                  )
-                }
-              />
-            )}
+          {activeTab === 'procurement' && (
+            <ProcurementDocumentsView
+              purchaseOrders={state.purchaseOrders}
+              promoCampaigns={state.promoCampaigns}
+              creditRequests={state.creditRequests}
+              documents={state.documents}
+              storeName={state.storeName}
+              onTriggerCreditAudit={(reseller) =>
+                handleSendPromptToCommand(
+                  `Evaluasi kelayakan kredit reseller ${reseller} berdasarkan histori pembayaran dan kondisi kas saat ini.`
+                )
+              }
+            />
+          )}
 
-            {activeTab === 'analytics' && (
-              <AnalyticsForecastView summary={summary} inventory={state.inventory} />
-            )}
+          {activeTab === 'analytics' && (
+            <AnalyticsForecastView summary={summary} inventory={state.inventory} />
+          )}
 
-            {activeTab === 'policy' && (
-              <PolicyRbacView
-                policy={state.policy}
-                accounts={state.demoAccounts}
-                activeAccount={activeAccount}
-                onSelectAccount={(acc) => {
-                  setActiveAccountId(acc.id);
-                  showToast(`Peran aktif: ${acc.name}`);
-                }}
-                onSavePolicy={handleSavePolicy}
-              />
-            )}
+          {activeTab === 'policy' && (
+            <PolicyRbacView
+              policy={state.policy}
+              accounts={state.demoAccounts}
+              activeAccount={activeAccount}
+              onSelectAccount={(acc) => {
+                setActiveAccountId(acc.id);
+                showToast(`Akun aktif · ${acc.name}`);
+              }}
+              onSavePolicy={handleSavePolicy}
+            />
+          )}
 
-            {activeTab === 'audit' && (
-              <AuditWebhookView auditLogs={state.auditLogs} webhooks={state.webhooks} />
-            )}
-          </div>
+          {activeTab === 'audit' && (
+            <AuditWebhookView auditLogs={state.auditLogs} webhooks={state.webhooks} />
+          )}
         </main>
       </div>
 
-      <OnboardingGuideModal
-        open={guideOpen}
-        onClose={handleCloseGuide}
-        onQuickStartMission={() => void handleQuickStartMission()}
-      />
-
-      {/* Floating Top-Right Feedback Alert */}
-      {toastMessage && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed top-3 left-3 right-3 sm:left-auto sm:top-4 sm:right-5 z-[60] sm:max-w-sm rounded-2xl bg-[#0D1318]/95 backdrop-blur-2xl border border-emerald-500/45 px-4 py-3 text-xs text-zinc-100 shadow-[0_18px_42px_rgba(0,0,0,0.85),0_0_24px_rgba(16,185,129,0.18)] flex items-center justify-between gap-3 animate-fade-slide-up"
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-6 h-6 rounded-lg bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center shrink-0">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-            </span>
-            <span className="leading-snug">{toastMessage}</span>
+      {guideOpen && (
+        <OnboardingGuideModal
+          onClose={handleCloseGuide}
+          canRun={activeAccount.role !== 'auditor_viewer'}
+          onQuickStartMission={() => {
+            goToTab('command');
+            void handleTriggerRun('Periksa stok kritis dan siapkan pesanan pembelian sesuai anggaran.', 'restock')
+              .catch((error) => showToast(error instanceof Error ? error.message : 'Gagal memeriksa stok.'));
+          }}
+        />
+      )}
+      {resetOpen && (
+        <Dialog title="Atur ulang data demo?" onClose={() => setResetOpen(false)}>
+          <div className="panel-pad space-y-5">
+            <p>Stok dan kas akan kembali ke kondisi awal. Usulan, dokumen, dan riwayat demo saat ini akan dihapus.</p>
+            <div className="flex justify-end gap-2">
+              <button className="btn" onClick={() => setResetOpen(false)}>Batal</button>
+              <button className="btn-danger" disabled={isResetting} onClick={() => void handleResetDemo()}>
+                {isResetting ? 'Mengatur ulang…' : 'Atur ulang'}
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setToastMessage(null)}
-            aria-label="Tutup notifikasi"
-            className="p-1 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition shrink-0"
-          >
-            <X className="w-3.5 h-3.5" />
+        </Dialog>
+      )}
+      {toastMessage && (
+        <div role="status" className="fixed bottom-24 lg:bottom-6 z-30 inset-x-4 sm:left-auto sm:right-6 sm:max-w-md panel pl-4 pr-1 py-1 text-sm shadow-lg flex items-center justify-between gap-2">
+          {toastMessage}
+          <button className="btn-icon" onClick={() => setToastMessage(null)} aria-label="Tutup notifikasi">
+            <X size={18} />
           </button>
         </div>
       )}
