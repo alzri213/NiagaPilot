@@ -1,216 +1,111 @@
-import { Menu, ShieldAlert } from 'lucide-react';
+import { Check, ChevronDown, Menu, Moon, Store, Sun } from 'lucide-react';
 import { useState } from 'react';
 import type { DemoAccount, WorkspaceSummary } from '../types/niagapilot';
-import { BrandLogo } from './BrandLogo';
-import { IconAgentBrain, IconDemoPass, IconGuideBook, IconResetOrbit, IconRoleBadge } from './NiagaIcons';
-import { SleekDropdown } from './SleekDropdown';
+import { API_BASE_URL } from '../lib/api';
+import { Dialog } from './Dialog';
+
+const roles = {
+  owner_approver: 'Pemilik usaha',
+  ops_manager: 'Manajer operasional',
+  auditor_viewer: 'Auditor',
+};
 
 interface TopBarProps {
   storeName: string;
-  storeTagline: string;
   accounts: DemoAccount[];
   activeAccount: DemoAccount;
   onSelectAccount: (account: DemoAccount) => void;
-  onResetDemo: () => Promise<void>;
-  isResetting: boolean;
   summary: WorkspaceSummary;
   onOpenMobileDrawer: () => void;
-  onOpenGuide: () => void;
+}
+
+export function ThemeSwitch() {
+  const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark');
+
+  function selectTheme(theme: 'light' | 'dark') {
+    document.documentElement.dataset.theme = theme;
+    setDark(theme === 'dark');
+    try {
+      localStorage.setItem('niagapilot_theme', theme);
+    } catch {
+      // Private browsing may allow the theme change only for this page.
+    }
+  }
+
+  return (
+    <div role="group" aria-label="Tema tampilan" className="flex rounded-xl bg-subtle p-1 shrink-0">
+      {(['light', 'dark'] as const).map((theme) => {
+        const active = dark === (theme === 'dark');
+        const label = theme === 'dark' ? 'Mode gelap' : 'Mode terang';
+        const Icon = theme === 'dark' ? Moon : Sun;
+        return (
+          <button key={theme} type="button" title={label} aria-label={label} aria-pressed={active}
+            onClick={() => selectTheme(theme)}
+            className={`flex items-center justify-center size-11 rounded-lg ${active ? 'bg-panel text-brand shadow-sm' : 'text-muted hover:text-ink'}`}>
+            <Icon size={19} />
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 export function TopBar({
-  storeName,
-  storeTagline,
-  accounts,
-  activeAccount,
-  onSelectAccount,
-  onResetDemo,
-  isResetting,
-  summary,
-  onOpenMobileDrawer,
-  onOpenGuide,
+  storeName, accounts, activeAccount, onSelectAccount, summary, onOpenMobileDrawer,
 }: TopBarProps) {
-  const [showCredentials, setShowCredentials] = useState(false);
-
-  const aiBadge =
-    summary.aiMode === 'gemini'
-      ? { label: 'Live Gemini Tool-Calling', shortLabel: 'Gemini AI', cls: 'border-indigo-500/40 bg-indigo-500/10 text-indigo-300' }
-      : summary.aiMode === 'openai'
-        ? { label: 'Live OpenAI Tool-Calling', shortLabel: 'OpenAI', cls: 'border-indigo-500/40 bg-indigo-500/10 text-indigo-300' }
-        : { label: 'Deterministic Demo Engine', shortLabel: 'Demo Engine', cls: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300' };
-
+  const [showAccounts, setShowAccounts] = useState(false);
+  const initials = activeAccount.name.split(' ').map((word) => word[0]).slice(0, 2).join('');
   return (
-    <>
-      <header className="sticky top-0 z-30 border-b border-white/[0.07] bg-[#0A0A0F]/80 backdrop-blur-xl px-3.5 sm:px-6 py-2.5 sm:py-3">
-        <div className="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2.5">
-          {/* Left: Mobile Drawer Button + Store Identity */}
-          <div className="flex items-center gap-2.5 min-w-0">
-            <button
-              type="button"
-              onClick={onOpenMobileDrawer}
-              className="lg:hidden p-2 rounded-xl border border-zinc-800 bg-zinc-900/90 text-zinc-200 hover:bg-zinc-800 shrink-0"
-              aria-label="Buka menu navigasi"
-            >
-              <Menu className="w-4 h-4" />
-            </button>
-
-            <BrandLogo size={34} animated className="lg:hidden" />
-
-            <div className="min-w-0">
-              <div className="lg:hidden text-[10px] font-extrabold tracking-tight leading-none mb-0.5">
-                Niaga<span className="text-emerald-400">Pilot</span>
-              </div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-sm sm:text-base font-bold text-zinc-50 truncate">
-                  {storeName}
-                </h1>
-                <span className={`inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-medium px-2 sm:px-2.5 py-0.5 rounded-full border ${aiBadge.cls}`}>
-                  <IconAgentBrain className="w-3.5 h-3.5 shrink-0" />
-                  <span className="hidden sm:inline">{aiBadge.label}</span>
-                  <span className="sm:hidden">{aiBadge.shortLabel}</span>
-                </span>
-                {summary.persistenceWarning && (
-                  <span
-                    className="hidden md:inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-300"
-                    title={summary.persistenceWarning}
-                  >
-                    <ShieldAlert className="w-3 h-3" />
-                    Ephemeral /tmp
-                  </span>
-                )}
-              </div>
-              <p className="hidden sm:block text-xs text-zinc-400 truncate mt-0.5">{storeTagline}</p>
-            </div>
+    <header className="sticky top-0 z-20 border-b bg-panel">
+      <div className="mx-auto max-w-[1480px] h-[68px] lg:h-[76px] px-3 sm:px-6 xl:px-9 flex gap-2 sm:gap-5 items-center">
+        <button className="btn-icon lg:hidden -ml-2" aria-label="Buka menu" onClick={onOpenMobileDrawer}>
+          <Menu size={22} />
+        </button>
+        <div className="flex gap-2.5 min-w-0 items-center mr-auto">
+          <Store size={20} className="text-brand hidden sm:block shrink-0" />
+          <div className="min-w-0">
+            <div className="text-sm font-extrabold sm:hidden">NiagaPilot</div>
+            <div title={storeName} className="truncate text-[13px] text-muted sm:text-base sm:font-semibold sm:text-ink">{storeName}</div>
           </div>
-
-          {/* Right: Role Switcher + Credentials + Reset */}
-          <div className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto justify-between sm:justify-end">
-            <SleekDropdown
-              ariaLabel="Pilih Akun Demo"
-              value={activeAccount.id}
-              align="right"
-              className="flex-1 sm:flex-initial min-w-0 sm:max-w-[300px]"
-              menuWidthClass="w-72 sm:w-80"
-              icon={<IconRoleBadge className="w-4 h-4 text-emerald-400" />}
-              options={accounts.map((acc) => ({
-                value: acc.id,
-                label: acc.name,
-                subtitle: acc.roleLabel,
-                badge:
-                  acc.role === 'owner_approver'
-                    ? 'FULL ACCESS'
-                    : acc.role === 'ops_manager'
-                      ? 'RBAC LIMIT'
-                      : 'READ ONLY',
-                dotColor:
-                  acc.role === 'owner_approver'
-                    ? 'emerald'
-                    : acc.role === 'ops_manager'
-                      ? 'indigo'
-                      : 'amber',
-              }))}
-              onChange={(accountId) => {
-                const found = accounts.find((a) => a.id === accountId);
-                if (found) onSelectAccount(found);
-              }}
-            />
-
-            <button
-              type="button"
-              onClick={onOpenGuide}
-              className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 sm:px-3 py-1.5 rounded-xl border border-indigo-500/35 bg-indigo-500/10 text-indigo-200 hover:bg-indigo-500/20 hover:border-indigo-400/60 transition shrink-0"
-              title="Buka Buku Panduan Mekanisme NiagaPilot"
-            >
-              <IconGuideBook className="w-3.5 h-3.5 text-indigo-300" />
-              <span className="hidden sm:inline">Panduan</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowCredentials(true)}
-              className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 sm:px-3 py-1.5 rounded-xl border border-white/[0.08] bg-zinc-900/90 text-zinc-300 hover:border-indigo-500/40 hover:text-zinc-100 transition shrink-0"
-              title="Lihat Kredensial Akun Demo"
-            >
-              <IconDemoPass className="w-3.5 h-3.5 text-indigo-400" />
-              <span className="hidden md:inline">Akun Demo</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={isResetting}
-              onClick={() => void onResetDemo()}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-200 hover:bg-emerald-500/20 disabled:opacity-50 transition shrink-0"
-              title="Reset Data Dummy ke Kondisi Awal"
-            >
-              <IconResetOrbit className={`w-3.5 h-3.5 text-emerald-400 ${isResetting ? 'animate-spin' : ''}`} />
-              <span className="hidden sm:inline">{isResetting ? 'Mereset...' : 'Reset Demo'}</span>
-            </button>
-          </div>
+          <span className="tag hidden md:inline-flex">Toko demo</span>
         </div>
-      </header>
-
-      {/* Demo Credentials Quick Switcher Modal */}
-      {showCredentials && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in">
-          <div className="w-full max-w-xl rounded-2xl glass-card p-5 space-y-4 animate-fade-slide-up">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-base font-bold text-zinc-100">Kredensial &amp; Mode Demo Tanpa Hambatan</h2>
-                <p className="text-xs text-zinc-400 mt-0.5">
-                  Pilih peran di bawah untuk langsung menguji otorisasi RBAC &amp; Human-in-the-Loop tanpa proses registrasi.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowCredentials(false)}
-                className="text-xs px-2.5 py-1 rounded-lg border border-zinc-800 text-zinc-400 hover:text-zinc-100"
-              >
-                Tutup
-              </button>
-            </div>
-
-            <div className="space-y-2.5">
-              {accounts.map((acc) => {
-                const isSelected = acc.id === activeAccount.id;
-                return (
-                  <div
-                    key={acc.id}
-                    className={`rounded-xl p-3.5 border transition ${
-                      isSelected
-                        ? 'border-emerald-500/50 bg-emerald-500/10'
-                        : 'border-zinc-800 bg-zinc-900/60 hover:border-zinc-700'
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <div className="text-xs font-bold text-zinc-100">{acc.name}</div>
-                        <div className="text-[11px] font-mono text-zinc-400">
-                          {acc.email} • Passcode: <span className="text-indigo-300">{acc.demoPasscode}</span>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          onSelectAccount(acc);
-                          setShowCredentials(false);
-                        }}
-                        className={`text-xs font-semibold px-3 py-1.5 rounded-lg transition ${
-                          isSelected
-                            ? 'bg-emerald-500 text-zinc-950'
-                            : 'bg-zinc-800 text-zinc-200 hover:bg-zinc-700'
-                        }`}
-                      >
-                        {isSelected ? 'Sedang Aktif' : 'Gunakan Peran Ini'}
-                      </button>
-                    </div>
-                    <p className="text-xs text-zinc-400 mt-2">{acc.permissionsSummary}</p>
-                  </div>
-                );
-              })}
-            </div>
+        <ThemeSwitch />
+        <div className="h-7 border-r hidden sm:block" />
+        <button className="flex items-center gap-2.5 rounded-lg min-h-11 hover:bg-subtle px-1 sm:px-2"
+          aria-label={`Pilih akun demo, ${activeAccount.name}`} onClick={() => setShowAccounts(true)}>
+          <span className="w-10 h-10 rounded-full bg-tint text-brand font-bold text-sm grid place-items-center">{initials}</span>
+          <span className="hidden sm:grid text-left gap-0.5">
+            <strong className="text-sm">{activeAccount.name}</strong>
+            <span className="text-[13px] text-muted">{roles[activeAccount.role]}</span>
+          </span>
+          <ChevronDown className="hidden sm:block text-muted" size={16} />
+        </button>
+      </div>
+      {showAccounts && (
+        <Dialog title="Pilih akun demo" onClose={() => setShowAccounts(false)}>
+          <div className="p-4 space-y-3">
+            {accounts.map((account) => {
+              const active = account.id === activeAccount.id;
+              return (
+                <button key={account.id} aria-pressed={active} onClick={() => {
+                  onSelectAccount(account);
+                  setShowAccounts(false);
+                }} className={`w-full text-left border rounded-xl p-4 text-sm space-y-1.5 ${active ? 'bg-tint border-brand' : 'hover:bg-subtle'}`}>
+                  <span className="flex justify-between items-center font-bold">{account.name}{active && <Check size={18} />}</span>
+                  <span className="block text-brand font-semibold">{roles[account.role]}</span>
+                  <span className="block text-muted break-words">{account.email} · {account.demoPasscode}</span>
+                </button>
+              );
+            })}
+            <details className="muted">
+              <summary className="cursor-pointer py-2">Informasi teknis demo</summary>
+              <p className="break-all">API {API_BASE_URL}</p>
+              <p>Penyimpanan {summary.storageDriver} · Mesin {summary.aiMode}</p>
+              {summary.persistenceWarning && <p className="text-warning">{summary.persistenceWarning}</p>}
+            </details>
           </div>
-        </div>
+        </Dialog>
       )}
-    </>
+    </header>
   );
 }
